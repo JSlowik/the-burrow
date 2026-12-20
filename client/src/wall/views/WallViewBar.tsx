@@ -33,6 +33,7 @@ export function WallViewBar({
   pages = [],
   page,
   onPage,
+  subtitle,
   extra,
 }: {
   door: WallDoor;
@@ -40,6 +41,7 @@ export function WallViewBar({
   pages?: readonly WallPage[];
   page?: string;
   onPage?: (id: string) => void;
+  subtitle?: string;
   /** Controls a page puts in the bar between the door's name and its pages (THE DAY's months). */
   extra?: ReactNode;
 }) {
@@ -54,7 +56,7 @@ export function WallViewBar({
         <WallDoorIcon door={door} />
         <div>
           <h1>{title}</h1>
-          <p>{sub}</p>
+          <p>{subtitle ?? sub}</p>
         </div>
       </div>
       {extra ?? null}

@@ -14,6 +14,7 @@ import { allMigrations, MODULES } from './modules/index.ts';
 import type { DB } from './db.ts';
 import type { ExportFile } from './module.ts';
 import { familyGrants, listGrants, listUsers } from './auth.ts';
+import { disabledTiles, wallPatEnabled } from './portal-tiles.ts';
 import { TextNormalization } from './lib/text.ts';
 import { PERSON_WORDS_MARKER } from './lib/person-words.ts';
 import { mediaPath, referencedMedia, type MediaRow } from './media.ts';
@@ -64,6 +65,9 @@ export function collectExport(db: DB, mods = MODULES, priorDir?: string): Export
     content: `# The Burrow\n\nEveryone with a place in The Burrow.\n\n<!-- people-fields:1 -->\n${PERSON_WORDS_MARKER}\n\n${people}`,
   });
 
+  const disabled = disabledTiles(db);
+  if (disabled.length) files.push({ path: 'portal-tiles.json', content: JSON.stringify(disabled, null, 2) + '\n' });
+  if (wallPatEnabled(db)) files.push({ path: 'wall-features.json', content: JSON.stringify({ patEnabled: true }) + '\n' });
   for (const m of mods) files.push(...m.exportContent(db, text));
 
   // The bytes themselves, named by their own sha256 — so a picture in the

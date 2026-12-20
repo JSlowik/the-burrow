@@ -25,6 +25,7 @@ export function isProvidedHabit(id: unknown): boolean {
 }
 
 /** The habits the registered modules keep for this person on this day, in registry order. */
-export function providedHabits(ctx: DailyHabitsCtx): ProvidedHabit[] {
-  return registered().flatMap((m) => (m.dailyHabits?.(ctx) ?? []).filter((h) => isProvidedHabit(h.id)));
+export function providedHabits(ctx: DailyHabitsCtx, blockedTiles?: readonly string[]): ProvidedHabit[] {
+  return registered().filter(m => !blockedTiles?.includes(m.id))
+    .flatMap((m) => (m.dailyHabits?.(ctx) ?? []).filter((h) => isProvidedHabit(h.id)));
 }

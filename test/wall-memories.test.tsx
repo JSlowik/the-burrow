@@ -487,7 +487,7 @@ describe('F3 · the wall\'s rules (ISC-14, ISC-15, ISC-16, ISC-19, ISC-33, ISC-3
     // And the shell closes the viewer on every change of view, the idle return and Zone Mode included.
     const shell = source('client/src/wall/WallPage.tsx');
     expect(shell).toMatch(/const setView = useCallback\(\(next: WallView[^)]*\) => \{[\s\S]*?setMemories\(null\);[\s\S]*?setViewState\(next\);/);
-    expect(shell).toContain('useWallAutoView({ view: shown, setView, patActive: pat.active });');
+    expect(shell).toContain('useWallAutoView({ view: shown, setView, patActive: pat.active, zoneEnabled: tasksOn });');
   });
 
   test('never reloads: the reload rule answers no while the viewer shows, on the home board as on a door', () => {

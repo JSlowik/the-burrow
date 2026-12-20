@@ -70,6 +70,22 @@ function harness(zone: () => ZoneModeView) {
 }
 
 describe('ISC-31 a door left untouched returns home, never while Pat is active', () => {
+  test('with Tasks off, Zone Mode never polls or takes over, but idle return still works', async () => {
+    const clock = fakeClock();
+    const went: WallView[] = [];
+    let reads = 0;
+    const auto = createWallAutoView({
+      now: clock.now, schedule: clock.schedule, cancel: clock.cancel, zoneEnabled: false,
+      loadZone: async () => { reads++; return runningAt(clock.now()); },
+      go: view => { went.push(view); },
+    });
+    auto.update({ view: 'day', patActive: false });
+    await clock.advance(WALL_IDLE_MS);
+    auto.stop();
+    expect(reads).toBe(0);
+    expect(went).toEqual(['home']);
+  });
+
   test('idle: 90 s untouched on a door goes home, and a touch starts the count again', async () => {
     const h = harness(() => IDLE);
     await flush();

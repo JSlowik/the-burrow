@@ -29,7 +29,8 @@ html.wall-doc body {
   user-select: none;
   -webkit-touch-callout: none;
 }
-html.wall-doc #root { height: 100%; overflow: hidden; }
+/* Contain the unscaled stage so mobile layout doesn't expand to its intrinsic width. */
+html.wall-doc #root { position: relative; height: 100%; overflow: clip; }
 
 /* ---- the stage ---- */
 .app.panel.wall {

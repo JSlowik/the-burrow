@@ -1,0 +1,63 @@
+.pt-area { color: var(--on-bg); font-family: var(--body); }
+.pt-area h1, .pt-area h2 { margin: 0; font: bold 36px/1.15 var(--display); }
+.pt-area h2 { font-size: 21px; margin-top: 8px; }
+.pt-area p { max-width: 680px; margin: 8px 0 18px; color: var(--on-bg-2); line-height: 1.4; }
+.pt-area button { min-height: var(--tap-target); cursor: pointer; font: inherit; color: inherit; }
+.pt-area button:not(.cta) { background: none; padding: 0; border: 0; }
+.pt-area button:disabled { cursor: default; }
+.pt-area button:focus-visible { outline: 3px solid var(--on-accent); outline-offset: -3px; }
+.pt-heading, .pt-tools, .pt-area footer, .pt-area li { display: flex; align-items: center; gap: 12px; }
+.pt-heading, .pt-tools { justify-content: space-between; }
+.pt-columns { display: grid; grid-template-columns: minmax(0, 1fr) 29%; gap: 28px; }
+.pt-sheet.card { padding: 0; align-self: start; background: var(--surface); }
+.pt-tools, .pt-area footer { background: var(--surface-2); color: var(--ink-2); padding: 0 20px; }
+.pt-tools { border-bottom: 1px solid var(--line-soft); }
+.pt-tools span, .pt-area aside > span { font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: .17em; }
+.pt-tools button, .pt-area .pt-undo, .pt-area .pt-retry { font-weight: bold; text-decoration: underline; text-underline-offset: 3px; }
+.pt-tools button, .pt-area .pt-undo { color: var(--accent-ink); }
+.pt-sheet button:not(.cta):focus-visible { outline-color: var(--gold-ink); }
+.pt-sheet button[role='switch'] {
+  display: grid; grid-template-columns: 28px 1fr auto 46px; gap: 13px; align-items: center;
+  text-align: left; width: 100%; min-height: 58px; padding: 7px 22px;
+}
+.pt-sheet button[role='switch'] + button { border-top: 1px solid var(--line-soft); }
+.pt-sheet button[role='switch']:hover { background: var(--surface-2); }
+.pt-sheet svg { width: 23px; height: 23px; color: var(--gold-ink); }
+.pt-sheet strong { font: bold 18px/1.2 var(--display); }
+.pt-sheet small { display: block; font-size: 14px; color: var(--ink-2); }
+.pt-sheet em { font: bold 15px var(--body); color: var(--accent-2); }
+.pt-sheet i { display: block; background: var(--accent-2); border-radius: 20px; padding: 4px; width: 46px; height: 26px; }
+.pt-sheet i::after { content: ''; display: block; height: 18px; width: 18px; background: var(--surface); border-radius: 50%; transform: translateX(20px); }
+.pt-sheet [aria-checked='false'] i { background: var(--ink-2); }
+.pt-sheet [aria-checked='false'] i::after { transform: none; }
+.pt-sheet [aria-checked='false'] em { color: var(--accent-ink); }
+.pt-area footer { border-top: 1px solid var(--line-soft); padding-block: 10px; flex-wrap: wrap; font-size: 15px; }
+.pt-area footer span { margin-right: auto; }
+.pt-sheet .cta { width: auto; padding: 10px 16px; font-weight: bold; letter-spacing: normal; text-transform: none; }
+.pt-sheet .cta:enabled { color: var(--surface); }
+.pt-area aside { padding: 8px 0; }
+.pt-area aside > span { color: var(--on-accent); }
+.pt-area ul { list-style: none; margin: 0 0 14px; padding: 10px 0 12px; border-bottom: 1px solid var(--on-bg-3); }
+.pt-area li { min-height: 32px; }
+.pt-area li svg { width: 19px; height: 19px; color: var(--on-bg-2); }
+.pt-area aside p { font-size: 15px; }
+.pt-jump { display: none; }
+@media (max-width: 885px) {
+  .pt-columns { grid-template-columns: 1fr; gap: 16px; }
+  .pt-area .pt-jump { display: block; padding: 0 10px; border: 1px solid var(--on-bg-3); border-radius: var(--radius-sm); font-size: 14px; }
+  .pt-area ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .pt-area footer { position: sticky; bottom: 0; }
+}
+@media (max-width: 580px) {
+  .pt-area h1 { font-size: 28px; }
+  .pt-area p { font-size: 15px; }
+  .pt-tools, .pt-area footer { padding: 5px 11px; gap: 7px; font-size: 14px; }
+  .pt-sheet button[role='switch'] { padding: 7px 12px; grid-template-columns: 23px 1fr auto 46px; gap: 9px; }
+  .pt-sheet strong { font-size: 17px; }
+  .pt-sheet small { font-size: 13px; }
+  .pt-sheet .cta { padding: 8px 10px; }
+  .pt-area li { gap: 6px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pt-sheet i::after { transition: transform var(--motion-base) var(--ease-out); }
+}

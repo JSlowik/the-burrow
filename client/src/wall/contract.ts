@@ -102,6 +102,7 @@ export interface WallViewHostProps {
 
 /** The shell calls useWallAutoView with this on every render: the idle return (ISC-31) and the Zone Mode takeover (ISC-85). */
 export interface WallAutoViewArgs {
+  zoneEnabled?: boolean;
   view: WallView;
   setView: (view: WallView, focusPerson?: string | null) => void;
   patActive: boolean;

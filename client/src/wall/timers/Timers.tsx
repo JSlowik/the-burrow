@@ -21,6 +21,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { FeedBridge } from './bridge.ts';
+import { usePatEnabled } from '../pat/Pat.tsx';
 import { createWallTimers, type WallTimers } from './controller.ts';
 import {
   initialTimersState,
@@ -308,6 +309,7 @@ function bell(className: string): ReactNode {
 }
 
 export function TimersLayer({ home }: { home: boolean }) {
+  const patEnabled = usePatEnabled();
   const state = useContext(TimersStateContext);
   const actions = useContext(TimersActionsContext);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -326,6 +328,7 @@ export function TimersLayer({ home }: { home: boolean }) {
   };
   return (
     <TimersLayerView
+      patEnabled={patEnabled}
       state={state}
       home={home}
       onStop={actions.stop}
@@ -340,6 +343,7 @@ export function TimersLayer({ home }: { home: boolean }) {
 
 export interface TimersLayerViewProps {
   state: TimersState;
+  patEnabled: boolean;
   /** The home board is showing: the list opens only over it (its pills live in the home board's header). */
   home: boolean;
   onStop: () => void;
@@ -357,12 +361,12 @@ export interface TimersLayerViewProps {
  * card is the last thing drawn and sits above every layer of the stage,
  * Pat's included (ISC-125).
  */
-export function TimersLayerView({ state, home, onStop, onCloseList, onPage, onTouchList, onCancel, cancellingId }: TimersLayerViewProps) {
+export function TimersLayerView({ state, home, patEnabled, onStop, onCloseList, onPage, onTouchList, onCancel, cancellingId }: TimersLayerViewProps) {
   return (
     <div className="wall-timers" data-timers="layer">
-      {home && state.list.open && !state.ringing ? listView(state, onCloseList, onPage, onTouchList, onCancel, cancellingId) : null}
+      {home && state.list.open && !state.ringing ? listView(state, patEnabled, onCloseList, onPage, onTouchList, onCancel, cancellingId) : null}
       {state.pop && !state.ringing ? popView(state) : null}
-      {state.ringing ? doneView(state, onStop) : null}
+      {state.ringing ? doneView(state, patEnabled, onStop) : null}
     </div>
   );
 }
@@ -382,6 +386,7 @@ function popView(state: TimersState): ReactNode {
 /** Every running timer, six to a page (ISC-117, ISC-118), each with a touch Cancel button. */
 function listView(
   state: TimersState,
+  patEnabled: boolean,
   onClose: () => void,
   onPage: (delta: 1 | -1) => void,
   onTouch: () => void,
@@ -425,7 +430,7 @@ function listView(
             </div>
           ))}
         </div>
-        <p className="wall-timer-hint">{timerHint(state.timers)}</p>
+        {patEnabled && <p className="wall-timer-hint">{timerHint(state.timers)}</p>}
       </div>
     </div>
   );
@@ -448,7 +453,7 @@ function ListName({ label }: { label: string }) {
 }
 
 /** A timer is done: the whole screen until someone stops it, or the alarm rings out (ISC-120, ISC-121, ISC-123). */
-function doneView(state: TimersState, onStop: () => void): ReactNode {
+function doneView(state: TimersState, patEnabled: boolean, onStop: () => void): ReactNode {
   const words = ringWords(state.ringing!);
   return (
     <div className="wall-timer-done" data-timers="done" role="alertdialog" aria-modal="true" aria-label={`${words.name} ${words.is}`}>
@@ -460,8 +465,10 @@ function doneView(state: TimersState, onStop: () => void): ReactNode {
         <span className="wall-timer-done-is">{words.is}</span>
         <button type="button" className="wall-timer-stop" data-timers="stop" onClick={onStop}>STOP</button>
         {state.ringing!.stopOwed
-          ? <p className="wall-timer-done-say" data-timers="stop-owed" role="status">Stopping as soon as Pat’s speaker answers. You can also say “Stop”.</p>
-          : <p className="wall-timer-done-say">or say “Stop”</p>}
+          ? <p className="wall-timer-done-say" data-timers="stop-owed" role="status">{patEnabled
+            ? 'Stopping as soon as Pat’s speaker answers. You can also say “Stop”.'
+            : 'Waiting for the timer service to confirm the stop.'}</p>
+          : patEnabled && <p className="wall-timer-done-say">or say “Stop”</p>}
       </div>
     </div>
   );

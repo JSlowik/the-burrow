@@ -6,6 +6,7 @@ import { readRequestBody, type JsonBodyOptions } from './lib/request-body.ts';
 import type { DB } from './db.ts';
 import { openDb, defaultDbPath } from './db.ts';
 import { allMigrations, MODULES, navigation } from './modules/index.ts';
+import { disabledTiles, wallPatEnabled } from './portal-tiles.ts';
 import { audit, recentAudit } from './audit.ts';
 import { activityForUser, handleAdmin } from './admin.ts';
 import { ANSWERED_AS_HEADER } from '../shared/answered-as.ts';
@@ -215,6 +216,7 @@ async function handle(
       checkOrigin(req);
       return await withRequestDemoMode(() => api(db, req, url, ip, secure));
     }
+    if (path === '/panel/tasks' && disabledTiles(db).includes('tasks')) throw notFound('no such wall page');
     // The sign-in page and the first paint wear the house season (D-season),
     // asked only when index.html is what is served, and in the viewer's own
     // look, so someone who picked Evergreen never flashes Fireside first.
@@ -341,7 +343,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     return json({
       user: {
         id, name, glyph, role, slug,
-        ...(studySwitched(db)
+        ...(actor.blockedTiles?.includes('scriptorium') ? {} : studySwitched(db)
           ? (role === 'guest' ? {} : { remembrall: 'decks' as const })
           : ankiMark(db, id) === 'off' ? {} : { anki: ankiMark(db, id) }),
       },
@@ -364,26 +366,35 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     // an unbound token has nobody to be and is refused.
     const userId =
       actor.kind === 'user' ? actor.user.id : agentPerson(db, actor, null);
-    return json(activityForUser(db, userId));
+    const activity = activityForUser(db, userId);
+    for (const entry of [...activity.weeks, activity.totals]) {
+      if (actor.blockedTiles?.includes('scriptorium')) entry.reviews = entry.minutes = 0;
+      if (actor.blockedTiles?.includes('owlery')) entry.letters = 0;
+      if (actor.blockedTiles?.includes('map')) entry.map = 0;
+    }
+    return json(activity);
   }
 
   // ── the ambient wall panel: no login, by design (ISC-12) ──
   if (path === '/api/panel' && req.method === 'GET') {
     const today = new Date();
+    // A wall is shared even when the browser also has a Keeper session.
+    const disabled = disabledTiles(db);
+    const patEnabled = wallPatEnabled(db);
     const blocks: Record<string, unknown> = {};
     for (const m of MODULES) {
-      if (m.panel) blocks[m.id] = await m.panel({ db, userId: '', today, ip });
+      if (m.panel && !disabled.includes(m.id)) blocks[m.id] = await m.panel({ db, userId: '', today, ip });
     }
     // The wall belongs to the house, not a guest surface: it wears the house season.
     const season = houseSeason(db, { userId: null, family: true, today });
-    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: readBranding(), blocks });
+    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: readBranding(), blocks, disabledTiles: disabled, patEnabled });
   }
 
   if (path.startsWith('/api/panel/m/')) {
     const rest = path.slice('/api/panel/m/'.length);
     const modId = rest.split('/')[0]!;
     const mod = MODULES.find((m) => m.id === modId);
-    if (!mod?.panelApi) throw notFound('no such panel module');
+    if (!mod?.panelApi || disabledTiles(db).includes(modId)) throw notFound('no such panel module');
     let subPath = '/' + rest.slice(modId.length).replace(/^\//, '');
     let panelBody = body;
     if (isDemoMode() && modId === 'owlery' && req.method === 'POST' && subPath === '/note') {
@@ -476,7 +487,9 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     for (const m of MODULES) {
       if (m.parentsOnly && !isAdmin(actor) && !keeperByProxy(db, actor, m.id)) continue;
       if (hasScope(actor, `${m.id}:read`)) {
-        widgets[m.id] = await m.widget(seenAs ? { db, userId, today, seenAs } : { db, userId, today });
+        widgets[m.id] = await m.widget({ db, userId, today, ...(seenAs ? { seenAs } : {}),
+          ...(actor.blockedTiles ? { blockedTiles: actor.blockedTiles } : {}),
+        });
       }
     }
     return json({
@@ -488,7 +501,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
               family: actor.user.role !== 'guest',
               scopes: actor.scopes,
             }
-          : undefined,
+          : { scopes: actor.scopes },
       ),
       widgets,
       ...(impersonating ? { impersonating } : {}),
@@ -505,7 +518,9 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
         // any person's screen — and no signed-in person, Keeper included, can
         // read another's here, so the agent lane gets no broader reach either.
         : agentPerson(db, actor, url.searchParams.get('user'));
-    return json(perchFor(db, userId));
+    const perch = perchFor(db, userId);
+    if (actor.blockedTiles?.includes('owlery')) perch.letters = 0;
+    return json(perch);
   }
 
   if (path === '/api/perch/seen' && req.method === 'POST') {
@@ -519,6 +534,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
         // read another's here, so the agent lane gets no broader reach either.
         : agentPerson(db, actor, url.searchParams.get('user'));
     const b = await body<{ channel?: unknown }>();
+    if (b?.channel === 'letters' && actor.blockedTiles?.includes('owlery')) throw forbidden();
     markSeen(db, userId, typeof b?.channel === 'string' ? b.channel : '');
     audit(db, actor, 'perch.seen', userId, { channel: b.channel });
     return json({ ok: true });
@@ -565,7 +581,10 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     const verdicts = MEDIA_GATES.filter((gate) =>
       MODULES.some(({ id }) => id === gate.module),
     )
-      .map((gate) => gate.may(db, actor, row.id))
+      .map((gate) => {
+        const verdict = gate.may(db, actor, row.id);
+        return verdict !== null && actor.blockedTiles?.includes(gate.module) ? false : verdict;
+      })
       .filter((verdict): verdict is boolean => verdict !== null);
     if (verdicts.length > 0 && !verdicts.every(Boolean)) {
       throw forbidden('that recording belongs to someone else');
@@ -608,6 +627,8 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
       throw notFound('no such module');
     }
     const sub = '/' + rest.slice(modId.length).replace(/^\//, '');
+    // Some module handlers use a core scope; the feature gate still applies.
+    if (actor.blockedTiles?.includes(mod.id)) throw forbidden('This portal feature is turned off.');
 
     for (const route of mod.routes) {
       if (route.method !== req.method) continue;

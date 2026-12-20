@@ -3711,6 +3711,8 @@ export const api = {
       /** The house season; the wall follows a parent's switch on its next read. */
       season?: SeasonPayload;
       branding?: HouseBranding;
+      disabledTiles?: string[];
+      patEnabled?: boolean;
       blocks: {
         christmas?: ChristmasPanelBlock;
         scriptorium?: { people: PanelProgress[]; verse: { reference: string; text: string } | null };
@@ -3946,6 +3948,11 @@ export const api = {
     call<{ ok: true }>(`/api/admin/people/${encodeURIComponent(id)}/secret`, {
       method: 'POST',
       body: JSON.stringify({ secret }),
+    }),
+  portalTiles: () => call<{ disabled: string[]; patEnabled: boolean }>('/api/admin/portal-tiles'),
+  setPortalTiles: (before: string[], disabled: string[], beforePatEnabled: boolean, patEnabled: boolean) =>
+    call<{ disabled: string[]; patEnabled: boolean }>('/api/admin/portal-tiles', {
+      method: 'PUT', body: JSON.stringify({ before, disabled, beforePatEnabled, patEnabled }),
     }),
   adminSetGrants: (id: string, grants: string[]) =>
     call<AdminPerson>(`/api/admin/people/${encodeURIComponent(id)}/grants`, {

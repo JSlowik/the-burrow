@@ -39,11 +39,11 @@ interface PatContextValue {
   current: () => PatState;
 }
 
-const PatContext = createContext<PatContextValue | null>(null);
-
 /** Outside a provider (a stray render, a test): Pat is simply away. A crash would blank the wall. */
 const AWAY_STATE = initialPatState(false, 0);
 const AWAY: PatContextValue = { state: AWAY_STATE, toggle: () => {}, current: () => AWAY_STATE };
+// A Keeper disabling PAT (null) is distinct from a service that is temporarily away.
+const PatContext = createContext<PatContextValue | null>(AWAY);
 
 /** The browser's WebSocket behind the small surface the feed drives. Exported for its test. */
 export function browserSocket(url: string): PatSocketLike {
@@ -81,8 +81,8 @@ export interface PatFeedShare {
   attach: (send: ((command: string) => boolean) | null) => void;
 }
 
-export function PatProvider({ children, share }: { children: ReactNode; share?: PatFeedShare }) {
-  const [wanted] = useState(pageWantsFeed);
+export function PatProvider({ children, share, enabled }: { children: ReactNode; share?: PatFeedShare; enabled: boolean }) {
+  const wanted = enabled && pageWantsFeed();
   const [state, setState] = useState<PatState>(() => initialPatState(wanted, Date.now()));
   const feedRef = useRef<PatFeed | null>(null);
   // The feed's newest state, written as it changes, so a check made between a
@@ -119,13 +119,19 @@ export function PatProvider({ children, share }: { children: ReactNode; share?: 
       share?.attach(null);
       feed.stop();
       feedRef.current = null;
+      stateRef.current = AWAY_STATE;
+      setState(AWAY_STATE);
     };
   }, [wanted, share]);
 
   const toggle = useCallback(() => feedRef.current?.tap(), []);
   const current = useCallback(() => stateRef.current, []);
   const value = useMemo(() => ({ state, toggle, current }), [state, toggle, current]);
-  return <PatContext.Provider value={value}>{children}</PatContext.Provider>;
+  return <PatContext.Provider value={enabled ? value : null}>{children}</PatContext.Provider>;
+}
+
+export function usePatEnabled(): boolean {
+  return useContext(PatContext) !== null;
 }
 
 function usePatContext(): PatContextValue {
@@ -204,7 +210,9 @@ export function PatButtonView({ state, onTap }: { state: PatState; onTap: () => 
 
 /** The dimmed board, the band of light round the screen, and her card. */
 export function PatLayer() {
-  const { state, toggle } = usePatContext();
+  const context = useContext(PatContext);
+  if (!context) return null;
+  const { state, toggle } = context;
   return <PatLayerView state={state} onStop={toggle} />;
 }
 

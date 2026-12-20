@@ -173,10 +173,12 @@ function layerTree(
   home = true,
   on: Partial<Record<'stop' | 'close' | 'page' | 'touch' | 'cancel', (arg?: unknown) => void>> = {},
   cancellingId?: string | null,
+  patEnabled = true,
 ): ReactElement {
   return TimersLayerView({
     state,
     home,
+    patEnabled,
     onStop: on.stop ?? noop,
     onCloseList: on.close ?? noop,
     onPage: (delta) => (on.page ?? noop)(delta), onTouchList: () => (on.touch ?? noop)(),
@@ -446,6 +448,9 @@ describe('ISC-117, ISC-118: the list of every timer', () => {
     for (const words of ['Pasta timer', '7:42', 'of 10:00', 'Cookies timer', '11:05', 'of 12:00', '45 minute timer', '44:10', 'of 45:00']) expect(html).toContain(words);
     // Each running timer row carries a touch Cancel button (>= 64 px) while Add remains absent.
     expect(html).toContain('Say “Hey Pat, cancel the pasta timer” or “add five minutes to the pasta timer”');
+    const silent = renderToStaticMarkup(layerTree(r.timers.state(), true, {}, null, false));
+    expect(silent).not.toContain('Hey Pat');
+    expect(silent).toContain('>Cancel</button>');
     expect(html.match(/data-timers="cancel"/g)?.length).toBe(3);
     expect(html).toContain('>Cancel</button>');
     expect(html).not.toMatch(/>\s*Add\b/);
@@ -663,6 +668,9 @@ describe('ISC-120 to ISC-123, ISC-150: a timer is done', () => {
     expect(html).toContain('data-timers="done"');
     expect(html).toContain('data-timers="stop-owed"');
     expect(html).toContain('Stopping as soon as Pat’s speaker answers. You can also say “Stop”.');
+    const silent = renderToStaticMarkup(layerTree(r.timers.state(), true, {}, null, false));
+    expect(silent).not.toContain('Pat’s speaker');
+    expect(silent).toContain('data-timers="stop-owed"');
     // The link comes back and the service's replayed state is still Pasta ringing: the stop goes out with the new
     // connection, once (ISC-207).
     r.clock.advance(PAT_RECONNECT_MS[0]);

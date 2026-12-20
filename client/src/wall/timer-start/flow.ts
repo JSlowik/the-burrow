@@ -85,13 +85,15 @@ export function problemOf(status: number | null, reason: unknown): TimerProblem 
   return 'failed';
 }
 
-/** A refusal in words, so a tap that did nothing never looks like a broken button. Every line names the voice road too. */
-export function problemWords(problem: TimerProblem): string {
+/** Only suggest a voice command when the Keeper has enabled PAT. */
+export function problemWords(problem: TimerProblem, patEnabled = true): string {
+  const say = patEnabled ? ' Say “Hey Pat, set a timer”.' : '';
+  const retry = patEnabled ? ' Try again, or say “Hey Pat, set a timer”.' : ' Try again.';
   switch (problem) {
-    case 'not_set_up': return 'Timers by touch are not set up yet. Say “Hey Pat, set a timer”.';
-    case 'away': return 'Timers by touch work at home only. Say “Hey Pat, set a timer”.';
+    case 'not_set_up': return 'Timers by touch are not set up yet.' + say;
+    case 'away': return 'Timers by touch work at home only.' + say;
     case 'too_many': return 'That is a lot of timers at once. Wait a moment and try again.';
-    case 'house': return 'The house did not start it. Try again, or say “Hey Pat, set a timer”.';
-    case 'failed': return 'That did not go through. Try again, or say “Hey Pat, set a timer”.';
+    case 'house': return 'The house did not start it.' + retry;
+    case 'failed': return 'That did not go through.' + retry;
   }
 }

@@ -5,6 +5,7 @@ import { getUser } from './actor.ts';
 import { did, rid, now, sha256, slugify } from './lib/ids.ts';
 import { badRequest, forbidden, notFound, tooMany, unauthorized } from './lib/http.ts';
 import { MODULES } from './modules/index.ts';
+import { disabledTiles } from './portal-tiles.ts';
 import { ANSWERED_AS_NOBODY, ANSWERED_AS_UNRESOLVED } from '../shared/answered-as.ts';
 
 // These live in `./actor.ts` so the module tree can reach them without importing
@@ -113,10 +114,10 @@ export type User = {
   called: string | null;
 };
 
-export type Actor =
+export type Actor = { blockedTiles?: readonly string[] } & (
   | { kind: 'user'; user: User; scopes: string[]; via?: { id: string; name: string } }
   | { kind: 'agent'; id: string; name: string; scopes: string[]; user_id?: string | null }
-  | { kind: 'anon'; scopes: string[] };
+  | { kind: 'anon'; scopes: string[] });
 
 /** The registered modules explicitly granted to one guest account. */
 export function listGrants(db: DB, userId: string): string[] {
@@ -493,6 +494,8 @@ export function stampOf(actor: Actor): string {
     ? ['burrow-as/1', 'agent', actor.id, actor.user_id ?? '', '', []]
     : ['burrow-as/1', 'person', actor.user.id, actor.via?.id ?? '', actor.user.role,
       actor.user.role === 'guest' ? [...actor.scopes].sort() : []];
+  // Invalidate kept screens when a Keeper changes this viewer's access.
+  if (actor.blockedTiles) fields.push([...actor.blockedTiles]);
   return sha256(JSON.stringify(fields)).slice(0, 32);
 }
 
@@ -504,6 +507,15 @@ export function answeredAsFor(req: Request): string {
 /** The actor for this request. The first resolution of a request is the one its stamp records. */
 export function resolveActor(db: DB, req: Request): Actor {
   const actor = actorFor(db, req);
+  // Apply the household ceiling after impersonation and token binding. Never
+  // rewrite a guest's grants or a token's original scopes when a tile is off.
+  if (actor.kind === 'agent' || (actor.kind === 'user' && actor.user.role !== 'admin')) {
+    const blocked = disabledTiles(db);
+    if (blocked.length) {
+      actor.blockedTiles = blocked;
+      actor.scopes = actor.scopes.filter(scope => !blocked.includes(scope.split(':')[0]!));
+    }
+  }
   if (!answeredAs.has(req)) answeredAs.set(req, stampOf(actor));
   return actor;
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { WALL_DOCK, type WallDoor } from '../contract.ts';
+import { WALL_DOCK, type WallDoor, type WallPanel } from '../contract.ts';
+import { doorLabel } from '../tiles.ts';
 
 const ICONS: Record<WallDoor, ReactNode> = {
   day: <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="10" width="34" height="31" rx="4" /><path d="M7 19h34M16 6v8M32 6v8M15 27h6M27 27h6M15 34h6" /></svg>,
@@ -12,10 +13,13 @@ const ICONS: Record<WallDoor, ReactNode> = {
  * The third is Pat's own button, which the pat lane draws; the dock gives it
  * its slot and its wider share of the row.
  */
-export function Dock({ onDoor, pat }: { onDoor: (door: WallDoor) => void; pat: ReactNode }) {
+export function Dock({ onDoor, pat, panel }: { onDoor: (door: WallDoor) => void; pat: ReactNode; panel: WallPanel | null }) {
+  const doors = WALL_DOCK.map(door => door.id === 'pat' ? door : { ...door, sub: doorLabel(panel, door.id) })
+    .filter(door => door.id === 'pat' ? panel?.patEnabled === true : !!door.sub);
+  if (!doors.length) return null;
   return (
     <nav className="wall-dock" data-wall-card="dock" aria-label="The wall's doors">
-      {WALL_DOCK.map((door) => door.id === 'pat'
+      {doors.map((door) => door.id === 'pat'
         ? <div key={door.id} className="wall-door-slot wall-door-slot-pat">{pat}</div>
         : (
           <div key={door.id} className="wall-door-slot">

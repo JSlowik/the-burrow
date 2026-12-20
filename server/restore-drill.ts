@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { openDb, defaultDbPath, type DB, type Migration } from './db.ts';
 import type { ExportFile } from './module.ts';
 import { collectExport } from './export.ts';
+import { replaceDisabledTiles, setWallPat, tileList } from './portal-tiles.ts';
 import { allMigrations, MODULES } from './modules/index.ts';
 import { exportDifferences } from './lib/export-differences.ts';
 import { did, now, slugify } from './lib/ids.ts';
@@ -402,6 +403,8 @@ const NOTE_CARRIED: Record<string, readonly string[]> = {
  * databases does not prove the exporter carries it.
  */
 const CARRIED_COLUMNS: Record<string, readonly string[]> = {
+  portal_disabled_modules: ['module_id'],
+  wall_enabled_features: ['feature'],
   tasks_tasks: ['id','name','picture','parts','rule','anchor','mode','who','steps','habit','worth','turn_anchor','turn_offset','archived_at','created_at'],
   tasks_versions: ['seq','task_id','day','definition'],
   tasks_events: ['seq','task_id','version_seq','user_id','day','part','kind','step_id','done','note','by_person','actor','at'],
@@ -818,6 +821,12 @@ export function contentDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORE
     ...both('decks', decksOf, true),
     ...both('notes', notesOf, true),
     ...both('users', peopleOf, true),
+    ...both('portal_disabled_modules', db => keyed(
+      db.query<Row, []>('SELECT module_id FROM portal_disabled_modules').all(), row => String(row.module_id),
+    )),
+    ...both('wall_enabled_features', db => keyed(
+      db.query<Row, []>('SELECT feature FROM wall_enabled_features').all(), row => String(row.feature),
+    )),
     ...placedReviewDifferences(reviewsA.placed, reviewsB.placed, sides),
     ...cardlessDifferences(reviewsA.cardless, reviewsB.cardless, sides),
     ...both('verse_state', verseStatesOf),
@@ -927,8 +936,20 @@ export function restore(exportDir: string, targetDbPath: string, mediaDir?: stri
   // Before the target exists: text that would come back damaged, or two deck
   // files that would merge, refuse the whole export, naming the file.
   precheckExport(exportDir);
+  const tilesPath = join(exportDir, 'portal-tiles.json');
+  const manifestPath = join(exportDir, 'manifest.json');
+  if (!existsSync(tilesPath) && existsSync(manifestPath) &&
+      JSON.parse(readFileSync(manifestPath, 'utf8')).files?.includes('portal-tiles.json')) {
+    throw new Error('restore refused: missing portal-tiles.json would reopen disabled features');
+  }
+  const disabled = existsSync(tilesPath) ? tileList(JSON.parse(readFileSync(tilesPath, 'utf8'))) : [];
+  const wallPath = join(exportDir, 'wall-features.json');
+  const wall = existsSync(wallPath) ? JSON.parse(readFileSync(wallPath, 'utf8')) : { patEnabled: false };
+  if (typeof wall?.patEnabled !== 'boolean') throw new Error('restore refused: invalid wall-features.json');
   // Migration rehearsals rebuild the preceding schema in a disposable database.
   const db = openDb(targetDbPath, migrations);
+  if (disabled.length) db.transaction(() => replaceDisabledTiles(db, disabled))();
+  if (wall.patEnabled) setWallPat(db, true);
   const normalization = new TextNormalization();
 
   // The pictures first, so a note that names one finds it already there.

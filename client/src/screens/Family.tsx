@@ -222,10 +222,14 @@ export function FamilyWellness({ name, days }: { name: string; days: readonly We
 export function Family({
   me,
   go,
+  letters = true,
+  memory = true,
 }: {
   me: Person;
   go: (path: string) => void;
   seenAs?: boolean;
+  letters?: boolean;
+  memory?: boolean;
 }) {
   const [people, setPeople] = useState<FamilyPerson[]>(() => kept(() => api.people()) ?? []);
   const [progress, setProgress] = useState<Progress[]>(() => kept(() => api.progress()) ?? []);
@@ -238,12 +242,13 @@ export function Family({
   useEffect(() => {
     const refused = (clear: () => void) => (error: unknown) => { if (isRefusal(error)) clear(); };
     api.people().then(setPeople).catch(refused(() => setPeople([])));
-    api.progress().then(setProgress).catch(refused(() => setProgress([])));
+    if (memory) api.progress().then(setProgress).catch(refused(() => setProgress([])));
+    if (!letters) return;
     api.owls().then(({ owls }) => setOwls(owls)).catch(() => {});
     api.mailbox()
       .then((mailbox) => setMailboxState({ kind: 'ready', mailbox }))
       .catch((error: unknown) => setMailboxState((now) => (now.kind === 'ready' && !isRefusal(error) ? now : { kind: 'failed' })));
-  }, []);
+  }, [letters, memory]);
 
   const byId = new Map(progress.map((p) => [p.id, p]));
 
@@ -254,7 +259,7 @@ export function Family({
         {people.map((p) => {
           const prog = byId.get(p.id);
           const profilePath = `/family/${encodeURIComponent(p.slug)}`;
-          const sendState = familySendState(me.id, p.id, mailboxState);
+          const sendState: FamilySendState = letters ? familySendState(me.id, p.id, mailboxState) : { kind: 'none' };
           const owl = owls.find((candidate) => candidate.user_id === p.id);
           const owlLine = owl?.care ? familyOwlLine({ ...owl, care: owl.care }) : null;
           return (
@@ -275,13 +280,15 @@ export function Family({
               <p className="yr">{familyLine(p, people)}</p>
               <dl>
                 <div><dt>Birthday</dt><dd>{formatBirthday(p.birthday)}</dd></div>
+                {memory && <>
                 <div><dt>Verses known</dt><dd>{prog ? prog.mastered : '—'}</dd></div>
                 <div><dt>Due today</dt><dd>{prog ? prog.due : '—'}</dd></div>
                 <div>
                   <dt>Studied today</dt>
                   <dd>{prog ? formatStudiedToday(prog.studied_today).replace(' · ', ' reviews · ') : '—'}</dd>
                 </div>
-                {owlLine ? (
+                </>}
+                {letters && owlLine ? (
                   <div className="fc-owl-row">
                     <dt>{owlLine.dt.replace(/(\S)\(/g, '$1 (')}</dt>
                     <dd>{owlLine.dd}</dd>

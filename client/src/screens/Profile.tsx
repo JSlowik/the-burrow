@@ -60,10 +60,14 @@ export function Profile({
   me,
   slug,
   go,
+  mail = true,
+  memory = true,
 }: {
   me: Person;
   slug: string;
   go: (path: string) => void;
+  mail?: boolean;
+  memory?: boolean;
 }) {
   const [data, setData] = useState<ProfileData | null>(null);
   const [missing, setMissing] = useState(false);
@@ -93,10 +97,10 @@ export function Profile({
             : api.myActivity();
         const [progress, owlResult, chestResult, outboxResult, activity] =
           await Promise.all([
-            api.progress(),
-            api.owls(),
-            person.id === me.id ? Promise.resolve({ letters: [] as Letter[] }) : api.chest(person.id),
-            person.id === me.id
+            memory ? api.progress() : [],
+            mail ? api.owls() : { owls: [] },
+            !mail || person.id === me.id ? Promise.resolve({ letters: [] as Letter[] }) : api.chest(person.id),
+            !mail || person.id === me.id
               ? Promise.resolve({ letters: [] as OutboxLetter[] })
               : api.outbox(person.id),
             activityResult,
@@ -120,7 +124,7 @@ export function Profile({
     return () => {
       current = false;
     };
-  }, [me.id, me.role, slug]);
+  }, [me.id, me.role, slug, mail, memory]);
 
   useEffect(() => {
     if (data || missing) headingRef.current?.focus();
@@ -172,7 +176,7 @@ export function Profile({
           {owl ? <p className="fc-owl-line">Their owl is {owl.name}</p> : null}
         </section>
 
-        <section className="card fc-profile-card" aria-labelledby="fc-memory">
+        {memory && <section className="card fc-profile-card" aria-labelledby="fc-memory">
           <h2 id="fc-memory">Memorisation</h2>
           <dl className="fc-facts">
             <div><dt>Verses known</dt><dd>{progress?.mastered ?? '—'}</dd></div>
@@ -182,11 +186,11 @@ export function Profile({
               <dd>{progress ? formatStudiedToday(progress.studied_today).replace(' · ', ' reviews · ') : '—'}</dd>
             </div>
           </dl>
-        </section>
+        </section>}
 
         {activity ? <ProfileActivity activity={activity} /> : null}
 
-        {person.id !== me.id ? (
+        {mail && person.id !== me.id ? (
           <section className="card fc-profile-card" aria-labelledby="fc-letters">
             <h2 id="fc-letters">Letters between you</h2>
             {letters.length > 0 ? (

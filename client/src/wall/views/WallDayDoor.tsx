@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import type { WallPanel } from '../contract.ts';
 import { buildMonth, moveMonth, startMonthClock, thisMonthCursor, type MonthCursor } from './month.ts';
 import { WallDay } from './WallDay.tsx';
+import { doorLabel, wallTileOn } from '../tiles.ts';
 import { useWallMonth, WallMonth, WallMonthNav } from './WallMonth.tsx';
 import { WallViewBar } from './WallViewBar.tsx';
 import { READY as WEEK_READY, WallWeek, WallWeekNav } from './week/WallWeek.tsx';
@@ -44,7 +45,20 @@ export function wallDayMonth(paged: MonthCursor | null, now: number): MonthCurso
   return paged ?? thisMonthCursor(now);
 }
 
-export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; onHome: () => void; onMemories?: (src: string) => void }) {
+type DayProps = { panel: WallPanel; onHome: () => void; onMemories?: (src: string) => void };
+
+export function WallDayDoor(props: DayProps) {
+  const { panel, onHome, onMemories } = props;
+  if (wallTileOn(panel, 'calendar')) return <CalendarDoor {...props} />;
+  return (
+    <>
+      <WallViewBar door="day" onHome={onHome} subtitle={doorLabel(panel, 'day')} />
+      <div className="wall-view-body"><WallDay panel={panel} onMemories={onMemories} /></div>
+    </>
+  );
+}
+
+function CalendarDoor({ panel, onHome, onMemories }: DayProps) {
   const [page, setPage] = useState<WallDayPage>('month');
   const [now, setNow] = useState(() => Date.now());
   // What is over today, and the turn of the house day the moment it comes (month.ts).
@@ -62,11 +76,13 @@ export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; o
   const monthNav = <WallMonthNav model={model} onMove={(delta) => setPaged((at) => moveMonth(at ?? cursor, delta))} onThisMonth={() => setPaged(null)} />;
   // The Add event control (lane H), in the bar on the Week and Month pages once its lane is on.
   // Once lane H's server answers (the wall's Google account is set up, so the panel carries `adds`); dormant without it.
-  const addEvent = ADD_READY && panel.blocks.calendar?.adds ? <AddEventButton onOpen={() => setPage('add')} /> : null;
+  // Calendar editing authenticates through the Tasks wall PIN service.
+  const addEvent = ADD_READY && panel.blocks.calendar?.adds && wallTileOn(panel, 'tasks') ? <AddEventButton onOpen={() => setPage('add')} /> : null;
   return (
     <>
       <WallViewBar
         door="day"
+        subtitle={panel.disabledTiles?.length ? doorLabel(panel, 'day') : undefined}
         onHome={onHome}
         pages={wallDayPages()}
         page={page}
@@ -88,7 +104,7 @@ export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; o
           <WallWeek panel={panel} now={now} visible={page === 'week'} />
         </div>
       ) : null}
-      {ADD_READY && page === 'add' ? (
+      {addEvent && page === 'add' ? (
         <div className="wall-view-body">
           <WallAddEvent panel={panel} onDone={() => setPage('month')} />
         </div>

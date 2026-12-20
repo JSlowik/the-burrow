@@ -496,6 +496,17 @@ describe('start: at most three taps (ISC-95)', () => {
     expect(refused).toContain('<span class="wall-ts-problem-mark" aria-hidden="true">!</span>Timers by touch work at home only.');
   });
 
+  test('the timer sheet and errors do not suggest a disabled voice assistant', () => {
+    const state = taps([{ kind: 'open' }]).state;
+    for (const problem of [null, 'away', 'not_set_up', 'house', 'failed'] as const) {
+      const html = renderToStaticMarkup(createElement(TimerSheetView, {
+        state: { ...state, problem }, patEnabled: false, onTap() {}, onTouch() {},
+      }));
+      expect(html).not.toContain('Pat');
+      if (problem) expect(html).toContain('role="alert"');
+    }
+  });
+
   test('the sheet\'s buttons tap through to the flow', () => {
     const seen: TimerTap[] = [];
     const tree = TimerSheetView({ state: taps([{ kind: 'open' }]).state, onTap: (tap) => seen.push(tap), onTouch: () => {} });
@@ -560,9 +571,10 @@ describe('a touch-started timer goes down the same road as a voice one (same as 
     expect(pill).toContain('<span class="wall-timer-name">Dinner</span>');
     expect(pill).toContain('12:00');
     const listed = timersStep(ticking, { kind: 'open-list' }, now).state;
-    expect(renderToStaticMarkup(createElement(TimersLayerView, { state: listed, home: true, onStop: () => {}, onCloseList: () => {}, onPage: () => {}, onTouchList: () => {} }))).toContain('Dinner timer');
+    const props = { home: true, patEnabled: true, onStop() {}, onCloseList() {}, onPage() {}, onTouchList() {} };
+    expect(renderToStaticMarkup(createElement(TimersLayerView, { ...props, state: listed }))).toContain('Dinner timer');
     const ringing = step(ticking, frame('timer_ringing', 0), now + 720_000);
-    const done = renderToStaticMarkup(createElement(TimersLayerView, { state: ringing, home: true, onStop: () => {}, onCloseList: () => {}, onPage: () => {}, onTouchList: () => {} }));
+    const done = renderToStaticMarkup(createElement(TimersLayerView, { ...props, state: ringing }));
     expect(done).toContain('data-timers="done"');
     expect(done).toContain('Dinner timer');
     expect(done).toContain('data-timers="stop"');

@@ -20,6 +20,17 @@ export const NAV_GROUPS: readonly { id: string; title: string | null; hrefs: rea
 /** The Keeper's door hangs at the foot, apart from the family's places. */
 export const KEEPER_HREF = '/admin';
 
+export const PORTAL_TILES = [
+  { id: 'calendar', href: '/calendar', label: 'The Calendar', note: 'Events and countdowns' },
+  { id: 'tasks', href: '/tasks', label: 'Tasks', note: 'Chores, zones and coins' },
+  { id: 'grocery', href: '/grocery', label: 'Groceries', note: 'Shopping list and dinner' },
+  { id: 'map', href: '/map', label: "Marauder's Map", note: 'Rooms and house controls' },
+  { id: 'music', href: '/music', label: 'Music', note: 'Speakers and favorites' },
+  { id: 'owlery', href: '/owlery', label: 'The Owlery', note: 'Letters and notes' },
+  { id: 'pensieve', href: '/pensieve', label: 'Pensieve', note: 'Photos and memories' },
+  { id: 'scriptorium', href: '/remembrall', label: 'Remembrall', note: 'Verses and flashcards' },
+];
+
 export type NavGroup = { id: string; title: string | null; items: NavItem[] };
 
 export function groupNavigation(nav: readonly NavItem[]): { groups: NavGroup[]; keeper: NavItem | null } {

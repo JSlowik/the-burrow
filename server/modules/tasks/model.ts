@@ -280,10 +280,10 @@ export function streakFor(db: DB, task: Task, user: string, day: string): number
  * anytime item each, shaped like a written habit, with the module's own done and streak and the
  * place tapping it goes (`href`). Nothing here reads or writes a Tasks mark.
  */
-function providedItems(db: DB, user: string, day: string, at: number, board: boolean) {
-  return providedHabits({ db, userId: user, day, at }).map(h => ({ id: h.id as string, name: h.name, picture: h.picture, part: 'anytime' as Part, day, done: h.done, state: h.done ? 'done' as const : 'to_do' as const, steps: [] as (Step & { done: boolean })[], note: null as string | null, habit: true, ...(board ? { flame: h.streak > 0 } : { streak: h.streak as number | null }), your_turn: false, repeat: 'every day', href: h.href as string | undefined }));
+function providedItems(db: DB, user: string, day: string, at: number, board: boolean, blockedTiles?: readonly string[]) {
+  return providedHabits({ db, userId: user, day, at }, blockedTiles).map(h => ({ id: h.id as string, name: h.name, picture: h.picture, part: 'anytime' as Part, day, done: h.done, state: h.done ? 'done' as const : 'to_do' as const, steps: [] as (Step & { done: boolean })[], note: null as string | null, habit: true, ...(board ? { flame: h.streak > 0 } : { streak: h.streak as number | null }), your_turn: false, repeat: 'every day', href: h.href as string | undefined }));
 }
-export function listFor(db: DB, user: string, day = todayKey(), at = Date.now(), board = false) {
+export function listFor(db: DB, user: string, day = todayKey(), at = Date.now(), board = false, blockedTiles?: readonly string[]) {
   const current = currentPart(at);
   // Her own list says what each row pays her in whole Burrow Koin (ISC-121), from the same question the
   // tick asks (`partsKoin`), so it never promises pay the tick will not give: an open row, what ticking
@@ -300,7 +300,7 @@ export function listFor(db: DB, user: string, day = todayKey(), at = Date.now(),
       const pays = koin ? { pays: listedPays(koin.get(part)!, state.done) } : {};
       return { id: task.id, name: version.name, picture: version.picture, part, day, done: state.done, state: state.done ? 'done' as const : state.sent_back ? 'sent_back' as const : 'to_do' as const, steps: state.steps, note: state.note, habit: version.habit, ...(board ? { flame: version.habit && streak > 0 } : { streak: version.habit ? streak : null }), your_turn: version.mode === 'turns', repeat: ruleWords(version.rule), href: undefined as string | undefined, ...pays };
     });
-  }), ...providedItems(db, user, day, at, board).map(item => ({ ...item, ...(board ? {} : { pays: null }) }))].sort((a, b) => board
+  }), ...providedItems(db, user, day, at, board, blockedTiles).map(item => ({ ...item, ...(board ? {} : { pays: null }) }))].sort((a, b) => board
     ? Number(b.part === current) - Number(a.part === current) || Number(a.done) - Number(b.done)
     : Number(a.done) - Number(b.done) || Number(b.part === current) - Number(a.part === current));
 }

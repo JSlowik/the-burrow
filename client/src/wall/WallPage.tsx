@@ -25,6 +25,7 @@ import { createWallHold, WallHoldContext } from './hold.ts';
 import { FrontPage, READY as FRONT_PAGE_READY } from './front/FrontPage.tsx';
 import { WallFacesProvider } from './people/faces.tsx';
 import { wallPlacesOn, wallPlacesToday } from './home/places.ts';
+import { allowedPlaces, doorLabel, wallTileOn } from './tiles.ts';
 import { VoiceUndoLayer } from './views/add-event/VoiceUndo.tsx';
 import './wall.css';
 
@@ -135,26 +136,25 @@ export function wallOpenableSlides(pensieve: PensievePanelBlock | null | undefin
   return out;
 }
 
-/** The kitchen wall: Pat's presence and her timers around one stage, both on her one feed. */
+type Board = { panel: WallPanel; asked: number } | null;
+
+/** Keep the stage and its touch timers mounted when a Keeper switches PAT. */
 export function WallPage() {
   const [bridge] = useState(createFeedBridge);
+  const [board, setBoard] = useState<Board>(null);
   return (
     <TimersProvider bridge={bridge}>
-      <PatProvider share={bridge}>
-        <WallStage />
+      <PatProvider share={bridge} enabled={board?.panel.patEnabled === true}>
+        <WallStage board={board} setBoard={setBoard} />
       </PatProvider>
     </TimersProvider>
   );
 }
 
-function WallStage() {
+function WallStage({ board, setBoard }: { board: Board; setBoard: React.Dispatch<React.SetStateAction<Board>> }) {
   const pat = usePat();
   const patNow = usePatNow();
   const timersNow = useTimersNow();
-  // The panel on screen and when the read that brought it was asked (the
-  // page's answer-order count), so THE HOUSE shows the panel's map only when
-  // it is newer than the map it already shows.
-  const [board, setBoard] = useState<{ panel: WallPanel; asked: number } | null>(null);
   // The house season: it starts as the theme the server stamped into this
   // document and is read again with every wall refresh, so an open wall
   // follows a parent's switch on its next read.
@@ -197,7 +197,7 @@ function WallStage() {
     },
     now: Date.now,
     onHeard: setHeardAt,
-  }), []);
+  }), [setBoard]);
   const reload = useCallback(() => reader.read(), [reader]);
   // A sheet over the home board that holds work in progress (hold.ts): the wall does not reload under it.
   const [hold] = useState(createWallHold);
@@ -247,7 +247,17 @@ function WallStage() {
   }, []);
   // The viewer counts as a view of its own here, so the idle return closes it
   // after the same untouched 90 seconds, on the home board as on a door.
-  useWallAutoView({ view: shown, setView, patActive: pat.active });
+  const tasksOn = wallTileOn(panel, 'tasks');
+  const photosOn = wallTileOn(panel, 'pensieve');
+  const calendarOn = wallTileOn(panel, 'calendar');
+  useWallAutoView({ view: shown, setView, patActive: pat.active, zoneEnabled: tasksOn });
+
+  // A Keeper can turn a feature off while someone is using its full-screen view.
+  useLayoutEffect(() => {
+    if (view === 'note' ? !wallTileOn(panel, 'owlery') : view !== 'home' && !doorLabel(panel, view)) {
+      setView('home');
+    } else if (memories && !photosOn) closeMemories();
+  }, [view, panel, memories, photosOn, setView, closeMemories]);
 
   useWallDocument();
   useLayoutEffect(() => {
@@ -316,7 +326,7 @@ function WallStage() {
   // while there is no reading to say, the faces until one is chosen, and the countdown on a day with
   // none to come (home/places.ts); wall-places.css makes room only for these,
   // and the board draws these.
-  const placesOn = wallPlacesToday(wallPlacesOn(), panel?.blocks.grocery?.dinner, houseDay(now), panel?.blocks.map?.weather, now, panel?.blocks.pensieve?.people, panel?.blocks.calendar?.countdowns);
+  const placesOn = wallPlacesToday(allowedPlaces(panel, wallPlacesOn()), panel?.blocks.grocery?.dinner, houseDay(now), panel?.blocks.map?.weather, now, panel?.blocks.pensieve?.people, panel?.blocks.calendar?.countdowns);
   const music = useMemo(() => ({ busy: musicBusy, problem: musicProblem, onMedia: (id: string, action: 'play' | 'pause') => { void onMedia(id, action); } }), [musicBusy, musicProblem, onMedia]);
 
   return (
@@ -358,12 +368,12 @@ function WallStage() {
             />
           )}
         {/* The Daily Burrow (lane F): a layer over the home board, only on home with the viewer closed, under Pat and the timers. */}
-        {FRONT_PAGE_READY && view === 'home' && !memories
+        {FRONT_PAGE_READY && view === 'home' && !memories && photosOn && calendarOn && tasksOn && wallTileOn(panel, 'map')
           ? <FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />
           : null}
         {/* What Pat just added by voice, with Undo (lane H, H3): read with the panel the moment her turn ends. Its z-index
             (108) sets it over Pat (50) and under the timers' cards (110, 120), so it mounts here and the timers' layer stays last. */}
-        <VoiceUndoLayer panel={panel} reload={reload} />
+        {calendarOn && panel?.patEnabled && <VoiceUndoLayer panel={panel} reload={reload} />}
         {memories && <WallMemories opened={memories.opened} slides={memories.slides} onClose={closeMemories} />}
         <PatLayer />
         <TimersLayer home={view === 'home'} />

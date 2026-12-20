@@ -27,7 +27,8 @@ import {
   type UserPatch,
 } from './auth.ts';
 import { aiImageUsage } from './ai.ts';
-import { badRequest, forbidden, matchPath, notFound } from './lib/http.ts';
+import { badRequest, forbidden, HttpError, matchPath, notFound } from './lib/http.ts';
+import { disabledTiles, replaceDisabledTiles, setWallPat, tileList, wallPatEnabled } from './portal-tiles.ts';
 import { now } from './lib/ids.ts';
 import { MODULES } from './modules/index.ts';
 import { dayKey } from './modules/scriptorium/day.ts';
@@ -467,6 +468,34 @@ export async function handleAdmin(
   body: BodyReader,
 ): Promise<unknown> {
   const sub = url.pathname.slice('/api/admin'.length) || '/';
+
+  if (sub === '/portal-tiles' && req.method === 'GET') {
+    return { disabled: disabledTiles(db), patEnabled: wallPatEnabled(db) };
+  }
+
+  if (sub === '/portal-tiles' && req.method === 'PUT') {
+    const input = await body<Record<string, unknown>>();
+    const before = tileList(input?.before);
+    const disabled = tileList(input?.disabled);
+    const { beforePatEnabled, patEnabled } = input;
+    // Older Keeper tabs only edit modules. They must not switch PAT on or off.
+    if ((beforePatEnabled !== undefined || patEnabled !== undefined) &&
+        (typeof beforePatEnabled !== 'boolean' || typeof patEnabled !== 'boolean')) {
+      throw badRequest('Expected the previous and new PAT switch values.');
+    }
+    return db.transaction(() => {
+      const previousPat = wallPatEnabled(db);
+      if ((beforePatEnabled !== undefined && beforePatEnabled !== previousPat) ||
+          JSON.stringify(before) !== JSON.stringify(disabledTiles(db))) {
+        throw new HttpError(409, 'Another Keeper changed portal access. Reload before saving.', 'conflict');
+      }
+      replaceDisabledTiles(db, disabled);
+      if (typeof patEnabled === 'boolean' && patEnabled !== previousPat) setWallPat(db, patEnabled);
+      const result = { disabled, patEnabled: wallPatEnabled(db) };
+      audit(db, actor, 'admin.portal_tiles.set', 'portal', { before, beforePatEnabled: previousPat, ...result });
+      return result;
+    }).immediate();
+  }
 
   if (sub === '/stats/overview' && req.method === 'GET') {
     return activityOverview(

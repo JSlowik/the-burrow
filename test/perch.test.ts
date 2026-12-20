@@ -347,6 +347,7 @@ describe('the Perch letter half and schema', () => {
       'pensieve_front',
       'pensieve_people',
       'pensieve_sync',
+      'portal_disabled_modules',
       'review_state',
       'reviews',
       'scheduler_params',
@@ -389,6 +390,7 @@ describe('the Perch letter half and schema', () => {
       'tasks_zone_settings',
       'users',
       'verse_state',
+      'wall_enabled_features',
       'wellness_daily',
     ]);
     expect(NOT_IN_THE_EXPORT.bell_seen).toContain('transient read-position state');
@@ -399,6 +401,8 @@ describe('the Perch letter half and schema', () => {
     ).toBeGreaterThan(0);
     expect(countOf(db)).not.toHaveProperty('bell_seen');
     const counted = countOf(db);
+    expect(counted.portal_disabled_modules).toBe(0);
+    expect(counted.wall_enabled_features).toBe(0);
     expect(NOT_IN_THE_EXPORT.music_recents).toBeTruthy();
     expect(counted).not.toHaveProperty('music_recents');
   });

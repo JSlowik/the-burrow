@@ -15,6 +15,7 @@ import { TasksWall } from '../../screens/TasksWall.tsx';
 import { TellyPanelSection } from '../../screens/Panel.tsx';
 import { zoneWallScreen, type ZoneWallScreen } from '../../zone-mode.ts';
 import type { WallPanel } from '../contract.ts';
+import { doorLabel, wallTileOn } from '../tiles.ts';
 import { WallFit } from './WallFit.tsx';
 import { WallViewBar, type WallPage } from './WallViewBar.tsx';
 import type { WallAutoView } from './auto-view.ts';
@@ -90,15 +91,17 @@ export function WallFamily({
   // the board mounts with no block too (the panel not answered yet, failed, or withheld as another day's); TasksWall then
   // reads the board itself and says what waits for it.
   const readerOn = reader !== null && zoneWallScreen(reader.view, Date.now() + reader.skew).kind !== 'normal';
-  const board = Boolean(blocks.tasks) || readerOn;
+  const tasks = wallTileOn(panel, 'tasks');
+  const verses = wallTileOn(panel, 'scriptorium');
+  const board = tasks && (Boolean(blocks.tasks) || readerOn);
   // What the mounted board last reported; an unmounted board reports nothing, so it holds no takeover.
   const kind = board ? zone : 'normal';
   const zoneOn = kind !== 'normal';
-  const shown = zoneOn ? 'tasks' : page;
+  const shown = !tasks ? 'more' : zoneOn || !verses ? 'tasks' : page;
   return (
     <div className={`wall-family${zoneOn ? ' is-zone' : ''}`} data-zone={kind}>
-      {zoneOn ? null : <WallViewBar door="family" onHome={onHome} pages={FAMILY_PAGES} page={shown} onPage={setPage} />}
-      <div className="wall-view-body wall-family-tasks" hidden={shown !== 'tasks'}>
+      {zoneOn ? null : <WallViewBar door="family" onHome={onHome} subtitle={doorLabel(panel, 'family')} pages={tasks && verses ? FAMILY_PAGES : []} page={shown} onPage={setPage} />}
+      {tasks && <div className="wall-view-body wall-family-tasks" hidden={shown !== 'tasks'}>
         {board ? (
           <TasksWall
             initial={blocks.tasks}
@@ -110,8 +113,8 @@ export function WallFamily({
             onZoneScreen={setZone}
           />
         ) : <p className="wall-pane-empty">No task lists are on the wall today.</p>}
-      </div>
-      <div className="wall-view-body wall-family-more" hidden={shown !== 'more'}>
+      </div>}
+      {verses && <div className="wall-view-body wall-family-more" hidden={shown !== 'more'}>
         <WallFit className="wall-family-verses" label="The Remembrall">
           <WallRemembrall people={blocks.scriptorium?.people ?? []} />
         </WallFit>
@@ -123,7 +126,7 @@ export function WallFamily({
             {blocks.telly ? <TellyPanelSection block={blocks.telly} /> : <p className="wall-pane-empty">The Telly is not on the wall.</p>}
           </WallFit>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

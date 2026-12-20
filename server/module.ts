@@ -158,7 +158,7 @@ export type PanelApiCtx = {
  * is hers, but a widget may keep back what is hers alone (the Christmas hunt).
  * Absent on the wall and for an agent.
  */
-export type ViewCtx = { db: DB; userId: string; today: Date; seenAs?: boolean; ip?: string };
+export type ViewCtx = { db: DB; userId: string; today: Date; seenAs?: boolean; ip?: string; blockedTiles?: readonly string[] };
 
 /**
  * One file in the durable export. Text for anything a human should be able to

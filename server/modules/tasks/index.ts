@@ -62,7 +62,10 @@ function publicTask(task: ReturnType<typeof taskById>) {
 function shopCount(db: DB, user: string): { shop_can_get?: number } {
   return earnsKoin(db, user) ? { shop_can_get: wallShop(db, user).items.filter((item) => item.can).length } : {};
 }
-function todayPayload(db: DB, user: string, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), user_id: user, read_aloud: readAloud(db, user), items: listFor(db, user, day, at) }; }
+function todayPayload(db: DB, user: string, at = Date.now(), blockedTiles?: readonly string[]) {
+  const day = dayOf(at);
+  return { day, current_part: currentPart(at), user_id: user, read_aloud: readAloud(db, user), items: listFor(db, user, day, at, false, blockedTiles) };
+}
 function keeperPayload(ctx: Ctx) {
   const keeper = parent(ctx);
   const people = namePeople(ctx.db, family(ctx.db), keeper), user = person(ctx.db, ctx.url.searchParams.get('user') || people.find(p => p.role === 'member')?.id);
@@ -169,7 +172,7 @@ function mark(ctx: Ctx, b: Record<string, unknown>, kind: 'mark' | 'step' | 'sen
   const event = Number(ctx.db.query('INSERT INTO tasks_events(task_id,version_seq,user_id,day,part,kind,step_id,done,note,by_person,actor,at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').run(task.id,version_seq, user, day, part, kind, typeof b.step_id === 'string' ? b.step_id : null, kind === 'send_back' ? 0 : Number(b.done), kind === 'send_back' && typeof b.note === 'string' ? b.note : null, by, actorRef(ctx.actor), now()).lastInsertRowid);
   // Burrow Koin rides the tick, in the same transaction (ISC-77): earned once, taken back exactly.
   settleKoin(ctx.db, { task, user, day, part, eventSeq: event, by, actor: actorRef(ctx.actor), via: koinVia(ctx) });
-  return { user, task_id: task.id, ...todayPayload(ctx.db, user) };
+  return { user, task_id: task.id, ...todayPayload(ctx.db, user, Date.now(), ctx.actor.blockedTiles) };
 }
 /**
  * A parent's Done beside a girl (C47; the API and the wall behind a parent
@@ -204,7 +207,7 @@ async function zoneDoneAnswer(db: DB, result: ZoneGirlOpen): Promise<ZoneControl
   return { ok: true, view: zoneView(db, true) };
 }
 const routes: BurrowModule['routes'] = [
-  { method: 'GET', path: '/today', scope: 'tasks:read', handler: ctx => todayPayload(ctx.db, viewer(ctx, ctx.url.searchParams.get('user'))) },
+  { method: 'GET', path: '/today', scope: 'tasks:read', handler: ctx => todayPayload(ctx.db, viewer(ctx, ctx.url.searchParams.get('user')), Date.now(), ctx.actor.blockedTiles) },
   { method: 'GET', path: '/keeper', scope: 'tasks:read', admin: true, handler: keeperPayload },
   // Her own Burrow Koin page (ISC-87): herself, or a parent asking for her; behind her PIN at the wall the proxy pins it to her list.
   { method: 'GET', path: '/koin', scope: 'tasks:read', handler: ctx => {
@@ -455,8 +458,8 @@ export const tasks: BurrowModule = { id: 'tasks', title: 'Tasks', nav: { label: 
   { name: 'tasks/005_koin.sql', sql: readFileSync(join(import.meta.dir, 'koin-schema.sql'), 'utf8') }],
   // Burrow Koin's phone routes are served beside these but are not in `routes`, the list the wall's
   // proxy above searches, so none of them answers through /api/panel (koin-routes.ts, lock 1).
-  routes: [...routes, ...koinRoutes], widget: ({ db, userId, today }) => {
-    const base = todayPayload(db, userId, today.getTime());
+  routes: [...routes, ...koinRoutes], widget: ({ db, userId, today, blockedTiles }) => {
+    const base = todayPayload(db, userId, today.getTime(), blockedTiles);
     const u = getUser(db, userId);
     const isParent = !!u && !u.disabled_at && u.role === 'admin';
     return isParent ? { ...base, koin_asks_waiting: parentAsks(db, today.getTime()).waiting.length } : base;

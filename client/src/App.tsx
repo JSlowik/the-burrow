@@ -20,6 +20,7 @@ import {
   groupNavigation,
   navIcon,
   navLabel,
+  PORTAL_TILES,
   type NavGroup,
 } from './nav.ts';
 import { SignIn } from './screens/SignIn.tsx';
@@ -245,6 +246,12 @@ export function HomeDoor({ path, land, children }: { path: string; land: () => v
   return <>{children}</>;
 }
 
+/** Resolve legacy study bookmarks through the same door as the main menu. */
+export function portalPathAllowed(path: string, nav: NavItem[]): boolean {
+  const href = oldRemembrallPath(path) ? '/remembrall' : `/${path.split('/')[1]}`;
+  return !PORTAL_TILES.some(tile => tile.href === href) || nav.some(item => item.href === href);
+}
+
 export function App() {
   const [path, setPath] = useState(routedPath);
   const [me, setMe] = useState<Person | null | undefined>(undefined);
@@ -403,9 +410,14 @@ export function App() {
     return <SignIn onDone={loadSession} />;
   }
 
+  const allowed = portalPathAllowed(path, nav);
+  const letters = portalPathAllowed('/owlery', nav);
+  const memory = portalPathAllowed('/remembrall', nav);
   const door = oldRemembrallPath(path) ? remembrallDoor(path, window.location.search, me) : null;
 
-  if (!door && path === '/review') return <Review onLeave={() => go('/')} />;
+  if (allowed) {
+    if (!door && path === '/review') return <Review onLeave={() => go('/')} />;
+  }
 
   const deckSlug = path.startsWith('/decks/') ? path.slice('/decks/'.length) : null;
   const familySlug = path.startsWith('/family/') ? safeSegment(path.slice('/family/'.length)) : null;
@@ -415,13 +427,13 @@ export function App() {
   const visibleNav = nav;
   const { groups: navGroups, keeper: keeperNav } = groupNavigation(visibleNav);
 
-  const routed = (door ? (
+  const routed = !allowed ? null : (door ? (
     <RemembrallRouter me={me} path={door.path} search={door.search} go={go} />
   ) : null) ?? (
     path === '/family' ? (
-      <Family me={me} go={go} seenAs={!!impersonating} />
+      <Family me={me} go={go} seenAs={!!impersonating} letters={letters} memory={memory} />
     ) : familySlug ? (
-      <Profile me={me} slug={familySlug} go={go} />
+      <Profile me={me} slug={familySlug} go={go} mail={letters} memory={memory} />
     ) : path === '/owlery' ? (
       <Owlery me={me} />
     ) : path === '/map' ? (
@@ -481,7 +493,7 @@ export function App() {
             ))}
           </nav>
           <PerchBell
-            data={perch}
+            data={letters ? perch : null}
             open={perchOpen}
             onToggle={togglePerch}
             onLetters={() => { setPerchOpen(false); go('/owlery'); }}
@@ -508,7 +520,7 @@ export function App() {
       </div>
 
       <PerchBell
-        data={perch}
+        data={letters ? perch : null}
         open={perchOpen}
         onToggle={togglePerch}
         onLetters={() => { setPerchOpen(false); go('/owlery'); }}

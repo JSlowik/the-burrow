@@ -66,6 +66,7 @@ export function LengthDial({ minutes }: { minutes: number }) {
 
 export type TimerSheetViewProps = {
   state: TimerSheetState;
+  patEnabled?: boolean;
   onTap: (tap: TimerTap) => void;
   /** Any touch on the sheet: the idle wait and the wall's hold start again. */
   onTouch: () => void;
@@ -98,7 +99,7 @@ export function voiceLine(state: TimerSheetState): ReactNode {
   return <>It rings out loud, and Pat knows it:<br />“Hey Pat, cancel the {name ? `${name.toLowerCase()} ` : ''}timer”</>;
 }
 
-export function TimerSheetView({ state, onTap, onTouch }: TimerSheetViewProps) {
+export function TimerSheetView({ state, onTap, onTouch, patEnabled = true }: TimerSheetViewProps) {
   const start = startWords(state);
   const resting = state.sending;
   return (
@@ -110,7 +111,7 @@ export function TimerSheetView({ state, onTap, onTouch }: TimerSheetViewProps) {
             <KitPicture place="mark" name="timer" on="card" size={60} />
             <span>Start a timer</span>
             {state.problem
-              ? <em className="wall-ts-problem" role="alert" data-timer-start="problem"><span className="wall-ts-problem-mark" aria-hidden="true">!</span>{problemWords(state.problem)}</em>
+              ? <em className="wall-ts-problem" role="alert" data-timer-start="problem"><span className="wall-ts-problem-mark" aria-hidden="true">!</span>{problemWords(state.problem, patEnabled)}</em>
               : <em data-timer-start="how" aria-live="polite">{sheetHow(state)}</em>}
           </h1>
           <button type="button" className="wall-ts-close" data-timer-start="close" onClick={() => onTap({ kind: 'close' })}>
@@ -162,7 +163,7 @@ export function TimerSheetView({ state, onTap, onTouch }: TimerSheetViewProps) {
               <b>START</b>
               <span>{start.line}</span>
             </button>
-            <p className="wall-ts-hint">{voiceLine(state)}</p>
+            {patEnabled && <p className="wall-ts-hint">{voiceLine(state)}</p>}
           </div>
         </div>
       </section>

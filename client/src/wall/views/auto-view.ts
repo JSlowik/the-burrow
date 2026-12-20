@@ -36,6 +36,7 @@ export type WallAutoViewDeps = {
   schedule: (run: () => void, ms: number) => number;
   cancel: (timer: number) => void;
   loadZone: () => Promise<ZoneModeView>;
+  zoneEnabled?: boolean;
   go: (view: WallView) => void;
   /**
    * How much longer, in ms, the view on screen must stay before the idle
@@ -144,7 +145,7 @@ export function createWallAutoView(deps: WallAutoViewDeps): WallAutoView {
   // every read already out.
   const order = createAnswerOrder();
   const poll = async () => {
-    if (stopped) return;
+    if (stopped || deps.zoneEnabled === false) return;
     const asked = order.ask();
     armPoll();
     let view: ZoneModeView | null = null;
@@ -178,7 +179,7 @@ export function createWallAutoView(deps: WallAutoViewDeps): WallAutoView {
     zoneOn: () => zone,
     poll,
     accept(view) {
-      if (stopped) return;
+      if (stopped || deps.zoneEnabled === false) return;
       order.mark();
       take(view);
       applyZone();

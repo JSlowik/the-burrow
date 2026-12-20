@@ -16,6 +16,7 @@ import { FlyingOwl, LayeredLetter, postDay } from '../../screens/Owlery.tsx';
 import { patFeedWanted, type WallPanel } from '../contract.ts';
 import { todayCard, type TodayView } from '../home/today.ts';
 import { WallFit } from './WallFit.tsx';
+import { wallTileOn } from '../tiles.ts';
 
 /**
  * The grocery list on the kitchen kiosk: the list and its count, and no text
@@ -155,7 +156,7 @@ export function createWallGroceryList(deps: WallGroceryListDeps) {
  * and the old wall page's add (its add box shows only off the kiosk): the same
  * login-free add route through runPanelGroceryAdd, one add at a time.
  */
-function useWallGroceries() {
+function useWallGroceries(enabled: boolean) {
   const [state, setState] = useState<GroceryPanelState | null>(null);
   const [problem, setProblem] = useState('');
   const [draft, setDraft] = useState('');
@@ -172,11 +173,12 @@ function useWallGroceries() {
     focus: () => inputRef.current?.focus(),
   }));
   useEffect(() => {
+    if (!enabled) return;
     live.current = true;
     void list.poll();
     const timer = window.setInterval(() => void list.poll(), 60_000);
     return () => { live.current = false; window.clearInterval(timer); };
-  }, [list]);
+  }, [list, enabled]);
   const add = async (name: string) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -227,7 +229,7 @@ export function houseListBlocks({ panel, groceries, kiosk }: { panel: WallPanel;
   const blocks = panel.blocks;
   const counted = groceries.state !== null || blocks.grocery !== undefined;
   return [
-    kiosk || !counted ? <WallGroceries state={groceries.state} key="grocery" needs={blocks.grocery?.needs ?? null} problem={groceries.problem} />
+    !wallTileOn(panel, 'grocery') ? null : kiosk || !counted ? <WallGroceries state={groceries.state} key="grocery" needs={blocks.grocery?.needs ?? null} problem={groceries.problem} />
       : (
         <GroceryPanelSection
           key="grocery"
@@ -250,19 +252,19 @@ export function houseListBlocks({ panel, groceries, kiosk }: { panel: WallPanel;
 export function WallDay({ panel, onMemories }: { panel: WallPanel; onMemories?: (src: string) => void }) {
   const blocks = panel.blocks;
   const turn = usePensieveTurn(wallSlides(blocks.pensieve).length);
-  const groceries = useWallGroceries();
+  const groceries = useWallGroceries(wallTileOn(panel, 'grocery'));
   const [kiosk] = useState(onKitchenKiosk);
   const now = new Date();
   const todays = blocks.calendar ? todayCard(blocks.calendar, now) : null;
   const unsure = todays && blocks.calendar!.events.length === 0 && todays.notices.length > 0 ? todays : null;
   return (
     <div className="wall-day">
-      <WallFit className="wall-day-calendar" label="Today's calendar">
+      {wallTileOn(panel, 'calendar') && <WallFit className="wall-day-calendar" label="Today's calendar">
         {unsure ? <UnsureCalendar card={unsure} />
           : blocks.calendar ? <CalendarPanelSection block={blocks.calendar} now={now} />
           : <p className="wall-pane-empty">The calendar is not on the wall today.</p>}
-      </WallFit>
-      <div className="wall-day-middle">
+      </WallFit>}
+      {wallTileOn(panel, 'pensieve') && <div className="wall-day-middle">
         <WallFit className="wall-day-photos" label="The Pensieve">
           {blocks.pensieve ? <PensieveWallSection block={blocks.pensieve} index={turn} now={now} onOpen={onMemories} />
             // A block for today with no photos says so in its own words; a block the wall does not hold (withheld, not read yet) is not that.
@@ -273,10 +275,10 @@ export function WallDay({ panel, onMemories }: { panel: WallPanel; onMemories?: 
             // The house sends null when no plan is on the table; a block the wall does not hold at all (withheld, not read yet) is not that.
             : <p className="wall-pane-empty">{blocks.devotions === null ? 'No reading plan is on the table today.' : "Today's Bread is not on the wall."}</p>}
         </WallFit>
-      </div>
-      <WallFit className="wall-day-list" label="The house list">
+      </div>}
+      {(wallTileOn(panel, 'grocery') || wallTileOn(panel, 'owlery')) && <WallFit className="wall-day-list" label="The house list">
         {houseListBlocks({ panel, groceries, kiosk })}
-      </WallFit>
+      </WallFit>}
     </div>
   );
 }

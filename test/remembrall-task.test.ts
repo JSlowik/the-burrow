@@ -99,6 +99,19 @@ describe('ISC-74 · not done while a card is left; once ticked it stays ticked',
 });
 
 describe('ISC-75 · the task is on her kitchen wall list with her other tasks', () => {
+  test('a Keeper can hide Remembrall from portal Tasks without changing the kitchen wall', async () => {
+    const h = launch();
+    expect(await h.habit('Maya')).not.toBeNull();
+    const result = await h.json('Sam', '/api/admin/portal-tiles', 'PUT', { before: [], disabled: ['scriptorium'] });
+    expect(result.status).toBe(200);
+    expect(await h.habit('Maya')).toBeNull();
+    const home = await h.json('Maya', '/api/home');
+    expect(home.body.widgets.tasks.items.some((item: TaskItem) => item.id === REMEMBRALL_HABIT_ID)).toBe(false);
+    const wall = await h.json('Maya', '/api/panel/m/tasks/today');
+    const list = wall.body.lists.find((p: { id: string }) => p.id === MAYA);
+    expect(list.items.some((item: TaskItem) => item.id === REMEMBRALL_HABIT_ID)).toBe(true);
+  });
+
   test('task on the wall list', async () => {
     const h = launch();
     const added = await h.json('Sam', '/api/m/tasks/tasks', 'POST', { name: 'Feed the cat', who: [MAYA], habit: true });

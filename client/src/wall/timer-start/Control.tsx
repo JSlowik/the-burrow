@@ -15,6 +15,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useWallHold } from '../hold.ts';
+import { usePatEnabled } from '../pat/Pat.tsx';
 import { useTimersInHeader } from '../timers/Timers.tsx';
 import { useTimersStartLocal } from "../timers/Timers.tsx";
 import { WALL_IDLE_MS } from '../views/auto-view.ts';
@@ -24,6 +25,7 @@ import { TimerButtonView, TimerSheetView } from './TimerSheet.tsx';
 
 export function TimerStartControl({ send = sendTimerStart }: { send?: TimerSend }) {
   const beside = useTimersInHeader();
+  const patEnabled = usePatEnabled();
   const startLocal = useTimersStartLocal();
   const [state, setState] = useState<TimerSheetState>(CLOSED);
   const [stage, setStage] = useState<HTMLElement | null>(null);
@@ -60,7 +62,7 @@ export function TimerStartControl({ send = sendTimerStart }: { send?: TimerSend 
     <>
       <TimerButtonView beside={beside} onOpen={(found) => { setStage(found); tap({ kind: 'open' }); }} />
       {state.open && stage
-        ? createPortal(<TimerSheetView state={state} onTap={tap} onTouch={() => setTouches((count) => count + 1)} />, stage)
+        ? createPortal(<TimerSheetView state={state} patEnabled={patEnabled} onTap={tap} onTouch={() => setTouches((count) => count + 1)} />, stage)
         : null}
     </>
   );
